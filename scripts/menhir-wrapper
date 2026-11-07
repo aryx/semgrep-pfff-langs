@@ -64,8 +64,10 @@ fi
 TMPSTDERR=$(mktemp)
 trap "rm -f $TMPSTDERR" EXIT
 
+# claude: ${arr[@]+"${arr[@]}"} instead of "${arr[@]}" because under set -u
+# bash < 4.4 (e.g., macOS /bin/bash 3.2) errors on empty arrays
 if menhir --table --fixed-exception --unused-tokens \
-    "${EXTRA_FLAGS[@]}" \
+    ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"} \
     "$MLY_FILE" 2>"$TMPSTDERR"; then
   MENHIR_RC=0
 else
