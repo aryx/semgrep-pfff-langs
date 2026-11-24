@@ -83,10 +83,36 @@ let tokenize_file (file : Fpath.t) : T.token list =
 (* Inline parsing *)
 (*****************************************************************************)
 
-(* claude: Create an OriginTok at a byte offset within a line.
- * base_tok must be an OriginTok pointing to the start of the text;
- * offset is the character position within the text string. *)
-let mk_tok (base_tok : Tok.t) (offset : int) (s : string) : Tok.t =
+(* claude: A paragraph (or list item) spans several source lines, each
+ * coming with its own OriginTok. The inline parser works on the lines
+ * joined with '\n', and segment_of_offset maps an offset in that joined
+ * string back to the line it comes from (and the offset within that line).
+ * Using only the first line's tok as a base (as we did before) gave
+ * wrong line numbers, and wrong byte positions when lines are not
+ * contiguous in the file (e.g., inside a blockquote, after "> ").
+ *)
+type segments = {
+  combined : string;
+  (* start offset of each line in combined, and the tok of that line *)
+  starts : (int * Tok.t) array;
+}
+
+let segments_of_lines (lines : (string * Tok.t) list) : segments =
+  let combined = String.concat "\n" (List.map fst lines) in
+  let off = ref 0 in
+  let starts = lines |> List.map (fun (s, tok) ->
+    let start = !off in
+    off := !off + String.length s + 1;
+    (start, tok)) |> Array.of_list
+  in
+  { combined; starts }
+
+(* claude: Create an OriginTok at offset in the combined string. *)
+let mk_tok (segs : segments) (offset : int) (s : string) : Tok.t =
+  let k = ref 0 in
+  Array.iteri (fun i (start, _) -> if start <= offset then k := i) segs.starts;
+  let (start, base_tok) = segs.starts.(!k) in
+  let offset = offset - start in
   let base_loc = Tok.unsafe_loc_of_tok base_tok in
   Tok.OriginTok {
     Loc.str = s;
@@ -100,18 +126,31 @@ let mk_tok (base_tok : Tok.t) (offset : int) (s : string) : Tok.t =
 
 (* Parse inline formatting from a string, producing inline AST nodes.
  * Uses mk_tok to create real OriginTok values at correct byte positions. *)
-let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
+let parse_inlines (lines : (string * Tok.t) list) : inline list =
+  let segs = segments_of_lines lines in
+  let s = segs.combined in
+  let mk_tok = mk_tok segs in
   let len = String.length s in
   if len = 0 then []
   else
     let buf = Buffer.create 64 in
     let text_start = ref 0 in
     let result = ref [] in
+    (* claude: split plain text at newlines, one Text per source line,
+     * so that the newlines themselves are not part of any token and
+     * are later restored verbatim from the file by fill_gaps. Otherwise
+     * codemap would draw a whole paragraph on a single line.
+     *)
     let flush () =
       if Buffer.length buf > 0 then begin
         let text = Buffer.contents buf in
-        let tok = mk_tok base_tok !text_start text in
-        result := Text (text, tok) :: !result;
+        let pos = ref !text_start in
+        String.split_on_char '\n' text |> List.iter (fun line ->
+          if line <> "" then begin
+            let tok = mk_tok !pos line in
+            result := Text (line, tok) :: !result
+          end;
+          pos := !pos + String.length line + 1);
         Buffer.clear buf
       end
     in
@@ -121,7 +160,7 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
       (match c with
       | '`' ->
         flush ();
-        let open_tok = mk_tok base_tok !i "`" in
+        let open_tok = mk_tok !i "`" in
         incr i;
         let code_start = !i in
         let code_buf = Buffer.create 16 in
@@ -130,9 +169,9 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
           incr i
         done;
         if !i < len then begin
-          let close_tok = mk_tok base_tok !i "`" in
+          let close_tok = mk_tok !i "`" in
           let code_s = Buffer.contents code_buf in
-          let code_tok = mk_tok base_tok code_start code_s in
+          let code_tok = mk_tok code_start code_s in
           result := InlineCode
             (open_tok, (code_s, code_tok), close_tok)
             :: !result;
@@ -140,14 +179,14 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
           text_start := !i
         end else begin
           (* claude: no closing backtick, treat as plain text *)
-          i := code_start - 1;
+          (* claude: rescan the rest as plain text (it may contain '\n') *)
+          i := code_start;
           Buffer.add_char buf '`';
-          incr i;
           text_start := code_start - 1
         end
       | '*' when !i + 1 < len && s.[!i + 1] = '*' ->
         flush ();
-        let open_tok = mk_tok base_tok !i "**" in
+        let open_tok = mk_tok !i "**" in
         i := !i + 2;
         let inner_start = !i in
         let inner_buf = Buffer.create 16 in
@@ -156,9 +195,9 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
           incr i
         done;
         if !i + 1 < len then begin
-          let close_tok = mk_tok base_tok !i "**" in
+          let close_tok = mk_tok !i "**" in
           let inner_s = Buffer.contents inner_buf in
-          let inner_tok = mk_tok base_tok inner_start inner_s in
+          let inner_tok = mk_tok inner_start inner_s in
           let inner = [Text (inner_s, inner_tok)] in
           result := Bold (open_tok, inner, close_tok) :: !result;
           i := !i + 2;
@@ -166,12 +205,12 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
         end else begin
           Buffer.add_string buf "**";
           Buffer.add_string buf (Buffer.contents inner_buf);
-          text_start := !i
+          text_start := inner_start - 2
         end
       | '*' | '_' ->
         flush ();
         let delim = String.make 1 c in
-        let open_tok = mk_tok base_tok !i delim in
+        let open_tok = mk_tok !i delim in
         incr i;
         let inner_start = !i in
         let inner_buf = Buffer.create 16 in
@@ -180,9 +219,9 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
           incr i
         done;
         if !i < len then begin
-          let close_tok = mk_tok base_tok !i delim in
+          let close_tok = mk_tok !i delim in
           let inner_s = Buffer.contents inner_buf in
-          let inner_tok = mk_tok base_tok inner_start inner_s in
+          let inner_tok = mk_tok inner_start inner_s in
           let inner = [Text (inner_s, inner_tok)] in
           result := Italic (open_tok, inner, close_tok) :: !result;
           incr i;
@@ -190,11 +229,11 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
         end else begin
           Buffer.add_char buf c;
           Buffer.add_string buf (Buffer.contents inner_buf);
-          text_start := !i
+          text_start := inner_start - 1
         end
       | '[' ->
         flush ();
-        let open_bracket = mk_tok base_tok !i "[" in
+        let open_bracket = mk_tok !i "[" in
         incr i;
         let text_inner_start = !i in
         let text_buf = Buffer.create 16 in
@@ -203,9 +242,9 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
           incr i
         done;
         if !i < len && !i + 1 < len && s.[!i + 1] = '(' then begin
-          let close_bracket = mk_tok base_tok !i "]" in
+          let close_bracket = mk_tok !i "]" in
           incr i;
-          let open_paren = mk_tok base_tok !i "(" in
+          let open_paren = mk_tok !i "(" in
           incr i;
           let url_start = !i in
           let url_buf = Buffer.create 32 in
@@ -214,12 +253,12 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
             incr i
           done;
           if !i < len then begin
-            let close_paren = mk_tok base_tok !i ")" in
+            let close_paren = mk_tok !i ")" in
             let text_s = Buffer.contents text_buf in
-            let text_tok = mk_tok base_tok text_inner_start text_s in
+            let text_tok = mk_tok text_inner_start text_s in
             let text_inlines = [Text (text_s, text_tok)] in
             let url = Buffer.contents url_buf in
-            let url_tok = mk_tok base_tok url_start url in
+            let url_tok = mk_tok url_start url in
             result := Link
               ((open_bracket, text_inlines, close_bracket),
                (open_paren, (url, url_tok), close_paren))
@@ -231,19 +270,19 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
             Buffer.add_string buf (Buffer.contents text_buf);
             Buffer.add_string buf "](";
             Buffer.add_string buf (Buffer.contents url_buf);
-            text_start := !i
+            text_start := text_inner_start - 1
           end
         end else begin
           Buffer.add_char buf '[';
           Buffer.add_string buf (Buffer.contents text_buf);
           if !i < len then (Buffer.add_char buf ']'; incr i);
-          text_start := !i
+          text_start := text_inner_start - 1
         end
       | '!' when !i + 1 < len && s.[!i + 1] = '[' ->
         flush ();
-        let bang_tok = mk_tok base_tok !i "!" in
+        let bang_tok = mk_tok !i "!" in
         incr i;
-        let open_bracket = mk_tok base_tok !i "[" in
+        let open_bracket = mk_tok !i "[" in
         incr i;
         let alt_start = !i in
         let alt_buf = Buffer.create 16 in
@@ -252,9 +291,9 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
           incr i
         done;
         if !i < len && !i + 1 < len && s.[!i + 1] = '(' then begin
-          let close_bracket = mk_tok base_tok !i "]" in
+          let close_bracket = mk_tok !i "]" in
           incr i;
-          let open_paren = mk_tok base_tok !i "(" in
+          let open_paren = mk_tok !i "(" in
           incr i;
           let url_start = !i in
           let url_buf = Buffer.create 32 in
@@ -263,11 +302,11 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
             incr i
           done;
           if !i < len then begin
-            let close_paren = mk_tok base_tok !i ")" in
+            let close_paren = mk_tok !i ")" in
             let alt = Buffer.contents alt_buf in
-            let alt_tok = mk_tok base_tok alt_start alt in
+            let alt_tok = mk_tok alt_start alt in
             let url = Buffer.contents url_buf in
-            let url_tok = mk_tok base_tok url_start url in
+            let url_tok = mk_tok url_start url in
             result := Image (bang_tok,
               (open_bracket, (alt, alt_tok), close_bracket),
               (open_paren, (url, url_tok), close_paren))
@@ -279,13 +318,13 @@ let parse_inlines (s : string) (base_tok : Tok.t) : inline list =
             Buffer.add_string buf (Buffer.contents alt_buf);
             Buffer.add_string buf "](";
             Buffer.add_string buf (Buffer.contents url_buf);
-            text_start := !i
+            text_start := alt_start - 2
           end
         end else begin
           Buffer.add_string buf "![";
           Buffer.add_string buf (Buffer.contents alt_buf);
           if !i < len then (Buffer.add_char buf ']'; incr i);
-          text_start := !i
+          text_start := alt_start - 2
         end
       | _ ->
         if Buffer.length buf = 0 then text_start := !i;
@@ -308,10 +347,7 @@ let rec parse_blocks (toks : T.token list) : document =
     | [] -> ()
     | lines ->
       let lines = List.rev lines in
-      let combined_text = String.concat " "
-        (List.map fst lines) in
-      let base_tok = snd (List.hd lines) in
-      let inlines = parse_inlines combined_text base_tok in
+      let inlines = parse_inlines lines in
       blocks := Paragraph inlines :: !blocks;
       para_lines := []
   in
@@ -325,7 +361,7 @@ let rec parse_blocks (toks : T.token list) : document =
       aux rest
     | T.THeading (level, marker_ii, text, text_ii) :: rest ->
       flush_paragraph ();
-      let inlines = parse_inlines text text_ii in
+      let inlines = parse_inlines [(text, text_ii)] in
       blocks := Heading (level, marker_ii, inlines) :: !blocks;
       aux rest
     | T.TThematicBreak ii :: rest ->
@@ -400,13 +436,9 @@ let rec parse_blocks (toks : T.token list) : document =
           | rest -> rest
         in
         let rest = item_content rest in
-        let item_text = String.concat " "
-          (List.rev_map fst !item_lines) in
-        let item_tok = match !item_lines with
-          | (_, ii) :: _ -> ii
-          | [] -> marker
-        in
-        let inlines = parse_inlines item_text item_tok in
+        (* claude: item_lines is reversed; we used to take its head
+         * (the last line) as the base tok for the whole item *)
+        let inlines = parse_inlines (List.rev !item_lines) in
         items := ListItem (marker, [Paragraph inlines]) :: !items;
         match rest with
         | T.TListMarkerUl ii :: rest -> collect_items ii rest
@@ -427,13 +459,9 @@ let rec parse_blocks (toks : T.token list) : document =
           | rest -> rest
         in
         let rest = item_content rest in
-        let item_text = String.concat " "
-          (List.rev_map fst !item_lines) in
-        let item_tok = match !item_lines with
-          | (_, ii) :: _ -> ii
-          | [] -> marker
-        in
-        let inlines = parse_inlines item_text item_tok in
+        (* claude: item_lines is reversed; we used to take its head
+         * (the last line) as the base tok for the whole item *)
+        let inlines = parse_inlines (List.rev !item_lines) in
         items := ListItem (marker, [Paragraph inlines]) :: !items;
         match rest with
         | T.TListMarkerOl ii :: rest -> collect_items ii rest
