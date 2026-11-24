@@ -26,8 +26,8 @@
 (* Entry point *)
 (*****************************************************************************)
 
-let files_of_root ~(filter_file: (Fpath.t -> bool)) (lang : Lang.t) (root : Fpath.t) : Fpath.t list =
-  let caps = Cap.readdir_UNSAFE () in
+let files_of_root (caps : < Cap.readdir; .. >)
+    ~(filter_file: (Fpath.t -> bool)) (lang : Lang.t) (root : Fpath.t) : Fpath.t list =
   List_files.list caps root
    |> List.filter filter_file
    |> List.filter (fun (file : Fpath.t) ->

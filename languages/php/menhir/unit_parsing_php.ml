@@ -15,7 +15,7 @@ let t = Testo.create
 (* ran from the root of the semgrep repository *)
 let tests_path = "tests"
 
-let tests =
+let tests (caps : < Cap.readdir; .. >) =
   Testo.categorize "parsing_php"
     [
       (* Parsing *)
@@ -82,7 +82,7 @@ let tests =
           | Parsing_error.Syntax_error _ -> ());
       t "regression files" (fun () ->
           let dir = Filename.concat tests_path "php/parsing" in
-          let files = Common2.glob (spf "%s/*.php" dir) in
+          let files = Common2.glob caps (spf "%s/*.php" dir) in
           files
           |> List.iter (fun file ->
                  try

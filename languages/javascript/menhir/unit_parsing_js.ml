@@ -9,14 +9,14 @@ let t = Testo.create
 (* ran from the root of the semgrep repository *)
 let tests_path = "tests"
 
-let tests caps =
+let tests (caps : < Cap.tmp; Cap.readdir >) =
   Testo.categorize "parsing_js"
     [
       t "regression files" (fun () ->
           let dir = Filename.concat tests_path "js/parsing" in
           let files =
-            Common2.glob (spf "%s/*.js" dir)
-            @ Common2.glob (spf "%s/jsx/*.js" dir)
+            Common2.glob caps (spf "%s/*.js" dir)
+            @ Common2.glob caps (spf "%s/jsx/*.js" dir)
             @ []
           in
           files
@@ -31,8 +31,8 @@ let tests caps =
       t "regression files typescript" (fun () ->
           let dir = Filename.concat tests_path "typescript/parsing" in
           let files =
-            Common2.glob (spf "%s/*.js" dir)
-            @ Common2.glob (spf "%s/*.ts" dir)
+            Common2.glob caps (spf "%s/*.js" dir)
+            @ Common2.glob caps (spf "%s/*.ts" dir)
             @ []
           in
           files
@@ -48,7 +48,7 @@ let tests caps =
           try
             Common.save_excursion Flag_parsing.show_parsing_error false
               (fun () ->
-                let _ = Parse_js.program_of_string caps "echo 1+" in
+                let _ = Parse_js.program_of_string (caps :> < Cap.tmp >) "echo 1+" in
                 Alcotest.fail "it should have thrown a Parse_error exception")
           with
           | Parsing_error.Syntax_error _ -> ())

@@ -24,7 +24,7 @@ let language_id = "ocaml"
 (* Look for ocamllsp in the current opam switch *)
 let server_cmd (caps : < Cap.exec ; .. >) =
   let opam_bin =
-    try String.trim (CapExec.cmd_to_list caps#exec "opam var bin"
+    try String.trim (CapExec.cmd_to_list caps "opam var bin"
          |> List_.hd_exn "opam var bin returned empty output")
     with _exn -> "/usr/bin"
   in

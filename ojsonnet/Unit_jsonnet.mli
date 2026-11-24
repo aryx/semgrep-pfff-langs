@@ -1,1 +1,1 @@
-val tests : < Cap.time_limit > -> Testo.t list
+val tests : < Cap.time_limit; Cap.signal; Cap.readdir > -> Testo.t list

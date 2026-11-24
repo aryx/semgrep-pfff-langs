@@ -12,7 +12,7 @@ let t = Testo.create
 let tests_path = Fpath.v "tests"
 let tests_path_typing = tests_path / "typing"
 
-let tests parse_program parse_pattern =
+let tests (caps : < Cap.readdir; .. >) parse_program parse_pattern =
   Testo.categorize "typing_tests"
     [
       t "test basic variable definitions java" (fun () ->
@@ -167,7 +167,7 @@ let tests parse_program parse_pattern =
       (* TODO?? why this is here? should be in Unit_parsing. ml *)
       t "java_pattern_files" (fun () ->
           let dir = tests_path / "parsing_patterns" / "java" in
-          let files = Common2.glob (spf "%s/*.sgrep" !!dir) in
+          let files = Common2.glob caps (spf "%s/*.sgrep" !!dir) in
           files
           |> List.iter (fun file ->
                  try
@@ -180,7 +180,7 @@ let tests parse_program parse_pattern =
                      Alcotest.failf "it should correctly parse %s" file));
       t "go_pattern_files" (fun () ->
           let dir = tests_path / "parsing_patterns" / "go" in
-          let files = Common2.glob (spf "%s/*.sgrep" !!dir) in
+          let files = Common2.glob caps (spf "%s/*.sgrep" !!dir) in
           files
           |> List.iter (fun file ->
                  try

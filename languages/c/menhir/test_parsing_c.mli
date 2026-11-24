@@ -1,1 +1,1 @@
-val actions : unit -> Arg_.cmdline_actions
+val actions : < Cap.readdir; .. > -> Arg_.cmdline_actions

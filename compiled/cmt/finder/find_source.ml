@@ -27,8 +27,8 @@ open Fpath_.Operators
 (* Legacy helpers (were in languages/<lang>/ast/Lib_parsing_<lang>.ml)  *)
 (*****************************************************************************)
 
-let find_cmt_files_of_dir_or_files (xs : Fpath.t list) : Fpath.t list =
-  let caps = Cap.readdir_UNSAFE () in
+let find_cmt_files_of_dir_or_files (caps : < Cap.readdir; .. >)
+    (xs : Fpath.t list) : Fpath.t list =
   UFile.files_of_dirs_or_files_no_vcs_nofilter caps xs
   |> List.filter (fun filename ->
          match Ftype.of_file filename with
@@ -57,8 +57,7 @@ let find_cmt_files_of_dir_or_files (xs : Fpath.t list) : Fpath.t list =
               | _ -> raise Impossible))
   |> Fpath_.of_strings |> List_.sort
 
-let find_ml_files_of_dir_or_files xs =
-  let caps = Cap.readdir_UNSAFE () in
+let find_ml_files_of_dir_or_files (caps : < Cap.readdir; .. >) xs =
   UFile.files_of_dirs_or_files_no_vcs_nofilter caps xs
   |> List.filter (fun filename ->
          match Ftype.of_file filename with
@@ -70,12 +69,13 @@ let find_ml_files_of_dir_or_files xs =
 (* Entry point *)
 (*****************************************************************************)
 
-let files_of_root ~lang (root : Fpath.t) : string list =
+let files_of_root (caps : < Cap.readdir; .. >) ~lang (root : Fpath.t)
+    : string list =
   match lang with
   | "cmt" -> 
-      find_cmt_files_of_dir_or_files [root] |> Fpath_.to_strings
+      find_cmt_files_of_dir_or_files caps [root] |> Fpath_.to_strings
   | "ml" ->
-      find_ml_files_of_dir_or_files [root] |> Fpath_.to_strings
+      find_ml_files_of_dir_or_files caps [root] |> Fpath_.to_strings
       
   | _ -> failwith (spf "Find_source.files_of_root: language not handled yet %s" lang)
 

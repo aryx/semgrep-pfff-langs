@@ -4,6 +4,7 @@
 
 (* will manage optional skip list at root *)
 val files_of_root:
+  < Cap.readdir; .. > ->
   lang:string ->
   Fpath.t (* root dir *) -> Common2.filename list
 

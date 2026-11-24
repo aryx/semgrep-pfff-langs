@@ -19,8 +19,8 @@ let related_file_of_target ~ext ~file =
     in
     Error msg
 
-let test_maker_err dir : Testo.t list =
-  Common2.glob (spf "%s/*%s" !!dir "jsonnet")
+let test_maker_err (caps : < Cap.readdir; .. >) dir : Testo.t list =
+  Common2.glob caps (spf "%s/*%s" !!dir "jsonnet")
   |> Fpath_.of_strings
   |> List_.map (fun file ->
          t ~category:[ !!dir ] (Fpath.basename file) (fun () ->
@@ -34,9 +34,9 @@ let test_maker_err dir : Testo.t list =
              | Eval_jsonnet_common.Error _ ->
                  Alcotest.(check bool) "this raised an error" true true))
 
-let mk_tests (caps : < Cap.time_limit >) (subdir : string)
+let mk_tests (caps : < Cap.time_limit; Cap.signal; Cap.readdir >) (subdir : string)
     (strategys : Conf.eval_strategy list) : Testo.t list =
-  Common2.glob (spf "tests/jsonnet/%s/*.jsonnet" subdir)
+  Common2.glob caps (spf "tests/jsonnet/%s/*.jsonnet" subdir)
   |> Fpath_.of_strings
   |> List_.map (fun file ->
          t
@@ -97,7 +97,7 @@ let mk_tests (caps : < Cap.time_limit >) (subdir : string)
                         failwith
                           (spf "this threw an error with %s" str_strategy))))
 
-let tests (caps : < Cap.time_limit >) : Testo.t list =
+let tests (caps : < Cap.time_limit; Cap.signal; Cap.readdir >) : Testo.t list =
   Testo.categorize_suites "ojsonnet"
     [
       mk_tests caps "pass/" [ Conf.EvalSubst; Conf.EvalEnvir ];
@@ -110,6 +110,6 @@ let tests (caps : < Cap.time_limit >) : Testo.t list =
            test_maker_pass_fail dir_fail false;
            test_maker_pass_fail dir_fail_tutorial false;
       *)
-      test_maker_err dir_error;
-      test_maker_err dir_error_tutorial;
+      test_maker_err caps dir_error;
+      test_maker_err caps dir_error_tutorial;
     ]

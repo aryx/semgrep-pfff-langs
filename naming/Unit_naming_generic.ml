@@ -10,18 +10,18 @@ let t = Testo.create
 (* ran from the root of the semgrep repository *)
 let tests_path = "tests"
 
-let tests parse_program =
+let tests (caps : < Cap.readdir; .. >) parse_program =
   Testo.categorize "naming generic"
     [
       t "regression files" (fun () ->
           let dir = Filename.concat tests_path "naming/python" in
-          let files1 = Common2.glob (spf "%s/*.py" dir) in
+          let files1 = Common2.glob caps (spf "%s/*.py" dir) in
           let dir = Filename.concat tests_path "naming/go" in
-          let files2 = Common2.glob (spf "%s/*.go" dir) in
+          let files2 = Common2.glob caps (spf "%s/*.go" dir) in
           let dir = Filename.concat tests_path "naming/js" in
-          let files3 = Common2.glob (spf "%s/*.js" dir) in
+          let files3 = Common2.glob caps (spf "%s/*.js" dir) in
           let dir = Filename.concat tests_path "naming/java" in
-          let files4 = Common2.glob (spf "%s/*.java" dir) in
+          let files4 = Common2.glob caps (spf "%s/*.java" dir) in
 
           files1 @ files2 @ files3 @ files4
           |> Fpath_.of_strings

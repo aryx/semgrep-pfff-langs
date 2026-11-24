@@ -9,12 +9,12 @@ let t = Testo.create
 (* ran from the root of the semgrep repository *)
 let tests_path = "tests"
 
-let tests (caps : < Cap.tmp >) =
+let tests (caps : < Cap.tmp; Cap.readdir >) =
   Testo.categorize "parsing_ml"
     [
       t "regression files" (fun () ->
           let dir = Filename.concat tests_path "ml/parsing" in
-          let files = Common2.glob (spf "%s/*.ml" dir) in
+          let files = Common2.glob caps (spf "%s/*.ml" dir) in
           files
           |> List.iter (fun file ->
                  try

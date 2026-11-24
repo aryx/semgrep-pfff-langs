@@ -1,2 +1,2 @@
 (* Test suite for this folder. *)
-val tests : Testo.t list
+val tests : < Cap.readdir; .. > -> Testo.t list

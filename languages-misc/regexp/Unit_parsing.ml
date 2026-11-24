@@ -14,9 +14,9 @@ let test_syntax pat () =
   let _ = Parse.string pat in
   ()
 
-let test_valid_files dialect rel_path () =
+let test_valid_files (caps : < Cap.readdir; .. >) dialect rel_path () =
   let dir = Filename.concat tests_path rel_path in
-  let files = Common2.glob (spf "%s/*.regexp" dir) in
+  let files = Common2.glob caps (spf "%s/*.regexp" dir) in
   files
   |> List.iter (fun file ->
          try
@@ -27,9 +27,9 @@ let test_valid_files dialect rel_path () =
              Alcotest.failf "it should correctly parse %s (exn = %s)" file
                (Common.exn_to_s exn))
 
-let test_invalid_files dialect rel_path () =
+let test_invalid_files (caps : < Cap.readdir; .. >) dialect rel_path () =
   let dir = Filename.concat tests_path rel_path in
-  let files = Common2.glob (spf "%s/*.regexp" dir) in
+  let files = Common2.glob caps (spf "%s/*.regexp" dir) in
   files
   |> List.iter (fun file ->
          try
@@ -41,7 +41,7 @@ let test_invalid_files dialect rel_path () =
              Alcotest.failf "throwing wrong exn %s on %s" (Common.exn_to_s exn)
                file)
 
-let tests =
+let tests (caps : < Cap.readdir; .. >) =
   Testo.categorize_suites "regexp parsing"
     [
       Testo.categorize "pcre"
@@ -61,24 +61,24 @@ let tests =
           t "tolerate unfinished non-capturing group" (test_syntax {|(?|});
           t "tolerate unfinished raw sequence" (test_syntax {|\Qabc|});
           (* Check regexps kept in files *)
-          t "valid files" (test_valid_files Dialect.PCRE "regexp/pcre/parsing");
+          t "valid files" (test_valid_files caps Dialect.PCRE "regexp/pcre/parsing");
           t "invalid files"
-            (test_invalid_files Dialect.PCRE "regexp/pcre/parsing_errors");
+            (test_invalid_files caps Dialect.PCRE "regexp/pcre/parsing_errors");
         ];
       Testo.categorize "pcre_extended"
         [
           t "valid files"
-            (test_valid_files Dialect.PCRE_extended
+            (test_valid_files caps Dialect.PCRE_extended
                "regexp/pcre_extended/parsing");
           t "invalid files"
-            (test_invalid_files Dialect.PCRE_extended
+            (test_invalid_files caps Dialect.PCRE_extended
                "regexp/pcre_extended/parsing_errors");
         ];
       Testo.categorize "perl_xx"
         [
           t "valid files"
-            (test_valid_files Dialect.Perl_xx "regexp/perl_xx/parsing");
+            (test_valid_files caps Dialect.Perl_xx "regexp/perl_xx/parsing");
           t "invalid files"
-            (test_invalid_files Dialect.Perl_xx "regexp/perl_xx/parsing_errors");
+            (test_invalid_files caps Dialect.Perl_xx "regexp/perl_xx/parsing_errors");
         ];
     ]

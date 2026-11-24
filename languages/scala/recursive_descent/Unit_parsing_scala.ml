@@ -9,12 +9,12 @@ let t = Testo.create
 (* ran from the root of the semgrep repository *)
 let tests_path = "tests"
 
-let tests =
+let tests (caps : < Cap.readdir; .. >) =
   Testo.categorize "parsing_scala"
     [
       t "regression files" (fun () ->
           let dir = Filename.concat tests_path "scala/parsing" in
-          let files = Common2.glob (spf "%s/*.scala" dir) in
+          let files = Common2.glob caps (spf "%s/*.scala" dir) in
           files
           |> List.iter (fun file ->
                  try
@@ -26,7 +26,7 @@ let tests =
                        file (Common.exn_to_s exn)));
       t "rejecting bad code" (fun () ->
           let dir = Filename.concat tests_path "scala/parsing_errors" in
-          let files = Common2.glob (spf "%s/*.scala" dir) in
+          let files = Common2.glob caps (spf "%s/*.scala" dir) in
           files
           |> List.iter (fun file ->
                  try

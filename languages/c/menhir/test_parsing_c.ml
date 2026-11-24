@@ -5,12 +5,12 @@ open Fpath_.Operators
 (* Subsystem testing *)
 (*****************************************************************************)
 
-let test_parse_c xs =
+let test_parse_c (caps : < Cap.readdir; .. >) xs =
   Parse_cpp.init_defs !Flag_parsing_cpp.macros_h;
 
   let xs = Fpath_.of_strings xs in
   let fullxs =
-    UFile.files_of_dirs_or_files_no_vcs_nofilter (Cap.readdir_UNSAFE ()) xs
+    UFile.files_of_dirs_or_files_no_vcs_nofilter caps xs
     |> List.filter (fun file ->
            match Ftype.of_file file with
            | Ftype.PL (Ftype.C ("l" | "y")) -> false
@@ -42,8 +42,8 @@ let test_dump_c file =
 (* Main entry for Arg *)
 (*****************************************************************************)
 
-let actions () =
+let actions (caps : < Cap.readdir; .. >) =
   [
-    ("-parse_c", "   <file or dir>", Arg_.mk_action_n_arg test_parse_c);
+    ("-parse_c", "   <file or dir>", Arg_.mk_action_n_arg (test_parse_c caps));
     ("-dump_c", "   <file>", Arg_.mk_action_1_arg test_dump_c);
   ]
