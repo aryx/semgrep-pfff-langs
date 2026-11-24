@@ -68,7 +68,7 @@ let mk_tests (caps : < Cap.time_limit; Cap.signal; Cap.readdir >) (subdir : stri
                       let json_opt =
                         Common.save_excursion Conf.eval_strategy strategy
                           (fun () ->
-                            Time_limit.set_timeout caps
+                            Time_limit.set_timeout (caps :> < Cap.time_limit; Cap.signal >)
                               ~name:("ojsonnet-" ^ str_strategy) timeout
                               (fun () ->
                                 let value_ = Eval_jsonnet.eval_program core in

@@ -5,6 +5,7 @@
  (libraries
    logs
    commons
+   process_limits ; Time_limit, for Unit_jsonnet.ml
    parser_jsonnet.tree_sitter
  )
  (preprocess (pps profiling.ppx ppx_deriving.show))

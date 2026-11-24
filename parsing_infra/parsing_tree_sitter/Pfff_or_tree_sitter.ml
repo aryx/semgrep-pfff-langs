@@ -15,6 +15,16 @@
 open Common
 open Fpath_.Operators
 
+(* claude: a separate Logs source, like Log_parsing ("semgrep.parsing") in
+ * osemgrep where this code comes from, so the warnings when one parser
+ * fails and we fall back to the other are not shown by default
+ * (Logs_.setup only shows the default "application" source unless the
+ * source is listed in LOG_SRCS).
+ *)
+let src = Logs.Src.create "pfff_or_tree_sitter"
+
+module Log = (val Logs.src_log src : Logs.LOG)
+
 (* To get a better backtrace, to better debug parse errors *)
 let debug_exn = ref false
 
@@ -97,7 +107,7 @@ let dump_and_print_errors dumper
   | None -> failwith "unknown error from tree-sitter parser");
   res.errors
   |> List.iter (fun err ->
-         Logs.err (fun m ->
+         Log.err (fun m ->
              m "%s"
                (Tree_sitter_run.Tree_sitter_error.to_string ~style:Auto err)))
 
@@ -135,7 +145,7 @@ let extract_pattern_from_tree_sitter_result
       if has_serious_error res then (
         res.errors
         |> List.iter (fun err ->
-               Logs.err (fun m ->
+               Log.err (fun m ->
                    m "%s"
                      (Tree_sitter_run.Tree_sitter_error.to_string ~style:Auto
                         err)));
@@ -152,7 +162,7 @@ let (run_parser : 'ast parser -> Fpath.t -> 'ast internal_result) =
   match parser with
   | Pfff f ->
       Common.save_excursion Flag_parsing.show_parsing_error false (fun () ->
-          Logs.info (fun m -> m "trying to parse with Pfff parser %s" !!file);
+          Log.info (fun m -> m "trying to parse with Pfff parser %s" !!file);
           try
             let ast, stat = f file in
             ResOk (ast, stat, [])
@@ -161,11 +171,11 @@ let (run_parser : 'ast parser -> Fpath.t -> 'ast internal_result) =
           | exn ->
               let e = Exception.catch exn in
               (* TODO: print where the exception was raised or reraise *)
-              Logs.warn (fun m ->
+              Log.warn (fun m ->
                   m "exn (%s) with Pfff parser" (Common.exn_to_s exn));
               ResError e)
   | TreeSitter f -> (
-      Logs.info (fun m -> m "trying to parse with TreeSitter parser %s" !!file);
+      Log.info (fun m -> m "trying to parse with TreeSitter parser %s" !!file);
       try
         let res = f file in
         let stat = stat_of_tree_sitter_stat !!file res.stat in
@@ -179,14 +189,14 @@ let (run_parser : 'ast parser -> Fpath.t -> 'ast internal_result) =
         | Some ast, None -> ResOk (ast, stat, res.errors)
         | None, Some ts_error ->
             let e = error_of_tree_sitter_error ts_error in
-            Logs.err (fun m ->
+            Log.err (fun m ->
                 m "non-recoverable error with TreeSitter parser:\n%s"
                   (Exception.to_string e));
             ResError e
         | Some ast, Some _error ->
             (* Note that the first error is probably the most important;
              * the following one may be due to cascading effects *)
-            Logs.warn (fun m ->
+            Log.warn (fun m ->
                 m "partial errors (%d) with TreeSitter parser"
                   (List.length res.errors));
             ResPartial (ast, stat, res.errors)
@@ -196,7 +206,7 @@ let (run_parser : 'ast parser -> Fpath.t -> 'ast internal_result) =
       | exn when !debug_exn -> Exception.catch_and_reraise exn
       | exn ->
           let e = Exception.catch exn in
-          Logs.err (fun m ->
+          Log.err (fun m ->
               m "exn (%s) with TreeSitter parser" (Common.exn_to_s exn));
           ResError e)
 
@@ -214,24 +224,24 @@ let rec (run_either : Fpath.t -> 'ast parser list -> 'ast internal_result) =
           match res with
           | ResOk res -> ResOk res
           | ResError e2 ->
-              Logs.debug (fun m ->
+              Log.debug (fun m ->
                   m "exn again but return Partial:\n%s" (Exception.to_string e2));
               (* prefer a Partial to an Error *)
               partial
           | ResPartial _ ->
-              Logs.debug (fun m -> m "Partial again but return first Partial");
+              Log.debug (fun m -> m "Partial again but return first Partial");
               partial)
       | ResError e1 -> (
           let res = run_either file xs in
           match res with
           | ResOk res -> ResOk res
           | ResPartial _ as partial ->
-              Logs.debug (fun m ->
+              Log.debug (fun m ->
                   m "Got now a Partial, better than exn:\n%s"
                     (Exception.to_string e1));
               partial
           | ResError e2 ->
-              Logs.debug (fun m ->
+              Log.debug (fun m ->
                   m
                     "exn again but return original exn:\n\
                      --- new exn (ignored) ---\n\
@@ -286,10 +296,10 @@ let run_parser_pat p str =
   let parse () =
     match p with
     | PfffPat f ->
-        Logs.info (fun m -> m "trying to parse with Pfff parser the pattern");
+        Log.info (fun m -> m "trying to parse with Pfff parser the pattern");
         f str
     | TreeSitterPat f ->
-        Logs.info (fun m ->
+        Log.info (fun m ->
             m "trying to parse with Tree-sitter parser the pattern");
         let res = f str in
         extract_pattern_from_tree_sitter_result res

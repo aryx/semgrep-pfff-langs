@@ -44,6 +44,9 @@ let token = H.token
 let str = H.str
 let fb = Tok.unsafe_fake_bracket
 
+(* claude: memoized file contents, like in Range.content_at_range *)
+let hmemo_content : (Fpath.t, string) Hashtbl.t = Hashtbl.create 101
+
 (* val str_if_wrong_content_temporary_fix :
    'a env -> Tree_sitter_run.Token.t -> string * Parse_info.t
 *)
@@ -77,8 +80,10 @@ let str_if_wrong_content_temporary_fix ({ file; conv; _ } : env)
   in
   (* Range.t is inclusive, so we need -1 to remove the char at the pos *)
   let charpos2 = charpos2 - 1 in
-  let r = { Range.start = bytepos; end_ = charpos2 } in
-  let str = Range.content_at_range file r in
+  (* claude: was Range.content_at_range, inlined to avoid depending on
+   * semgrep.core (osemgrep) just for that *)
+  let content = Common.memoized hmemo_content file (fun () -> UFile.read_file file) in
+  let str = String.sub content bytepos (charpos2 - bytepos + 1) in
   let pos = Pos.make ~line ~column file bytepos in
   let tok_loc = { Loc.str; pos } in
   (str, Tok.tok_of_loc tok_loc)
