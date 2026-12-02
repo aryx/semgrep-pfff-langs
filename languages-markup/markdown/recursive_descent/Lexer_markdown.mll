@@ -131,6 +131,12 @@ and rest_of_line = parse
 
 (* Inside a fenced code block *)
 and fenced_code_line fence = parse
+  (* claude: eof must come first: at the end of the file, the
+   * TCodeLine rule below also matches (the empty string followed by eof),
+   * with the same length, and ocamllex picks the first rule. So with an
+   * unclosed fence we used to return empty TCodeLine forever. *)
+  | eof
+      { Token_markdown.TEOF (tokinfo lexbuf) }
   | space* (("```" '`'* | "~~~" '~'*) as close) space* (newline | eof)
       { if String.length close >= String.length fence
            && close.[0] = fence.[0]
@@ -138,5 +144,3 @@ and fenced_code_line fence = parse
         else Token_markdown.TCodeLine (tok lexbuf, tokinfo lexbuf) }
   | ([^ '\n' '\r']* as s) (newline | eof)
       { Token_markdown.TCodeLine (s, tokinfo lexbuf) }
-  | eof
-      { Token_markdown.TEOF (tokinfo lexbuf) }
