@@ -1,0 +1,11 @@
+(library
+ (public_name parser_makefile.highlight)
+ (name parser_makefile_highlight)
+ (wrapped false)
+ (libraries
+   commons
+   parsing_core
+   highlight_code
+   parser_makefile.ast
+ )
+)

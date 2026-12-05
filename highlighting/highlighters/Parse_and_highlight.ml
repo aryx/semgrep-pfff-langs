@@ -187,6 +187,16 @@ let dockerfile = {
   info_of_tok = (fun (x, _origin) -> x);
 }
 
+(* GNU make's Makefile, mk's mkfile, tiny-build's Buildfile *)
+let makefile = {
+  parse = (fun file ->
+    let res = Parse_makefile.parse file in
+    (res.Parsing_result.ast, res.Parsing_result.tokens));
+  highlight = (fun ~tag_hook prefs file (ast, toks) ->
+    Highlight_makefile.visit_program ~tag_hook prefs file (ast, toks));
+  info_of_tok = Token_makefile.info_of_tok;
+}
+
 (* TODO *)
 let markdown = {
   parse = (fun file ->

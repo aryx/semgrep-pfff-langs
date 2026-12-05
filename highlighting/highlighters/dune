@@ -28,6 +28,7 @@
    codemap_parser_html.highlight
    parser_nw.highlight
    parser_markdown.highlight
+   parser_makefile.parsing parser_makefile.highlight
 
    ; tree-sitter parsers (for Parse_languages.ml)
    parser_ruby.tree_sitter parser_ruby.ast_generic

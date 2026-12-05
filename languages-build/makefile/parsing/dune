@@ -1,0 +1,11 @@
+(library
+ (public_name parser_makefile.parsing)
+ (name parser_makefile_parsing)
+ (wrapped false)
+ (libraries
+   commons
+   parsing_core
+   parser_makefile.ast
+ )
+)
+(ocamllex Lexer_makefile)

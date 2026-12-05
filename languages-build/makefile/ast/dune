@@ -1,0 +1,9 @@
+(library
+ (public_name parser_makefile.ast)
+ (name parser_makefile_ast)
+ (wrapped false)
+ (libraries
+   commons
+   parsing_core
+ )
+)
