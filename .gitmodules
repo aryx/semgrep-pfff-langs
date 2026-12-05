@@ -41,7 +41,7 @@ url = https://github.com/returntocorp/semgrep-html.git
 	path = languages-misc/vue/tree-sitter/semgrep-vue
 url = https://github.com/returntocorp/semgrep-vue.git
 [submodule "OSS/languages/dockerfile/tree-sitter/semgrep-dockerfile"]
-	path = languages-misc/dockerfile/tree-sitter/semgrep-dockerfile
+	path = languages-build/dockerfile/tree-sitter/semgrep-dockerfile
 url = https://github.com/returntocorp/semgrep-dockerfile
 [submodule "OSS/languages/bash/tree-sitter/semgrep-bash"]
 path = languages/bash/tree-sitter/semgrep-bash
@@ -50,7 +50,7 @@ url = https://github.com/returntocorp/semgrep-bash
 path = languages/php/tree-sitter/semgrep-php
 url = https://github.com/returntocorp/semgrep-php
 [submodule "OSS/languages/terraform/tree-sitter/semgrep-hcl"]
-	path = languages-misc/terraform/tree-sitter/semgrep-hcl
+	path = languages-build/terraform/tree-sitter/semgrep-hcl
 url = https://github.com/returntocorp/semgrep-hcl
 [submodule "OSS/languages/solidity/tree-sitter/semgrep-solidity"]
 	path = languages-blockchain/solidity/tree-sitter/semgrep-solidity
